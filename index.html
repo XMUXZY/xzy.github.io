@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文本颜色代码解析与展示工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#4b6cb7',
+                        secondary: '#182848',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+        
+        /* 输出区域样式 */
+        .output-area {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+        /* 颜色预览动画 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-out;
+        }
+        
+        /* 工具提示 */
+        .tooltip {
+            position: relative;
+        }
+        .tooltip:hover::after {
+            content: attr(data-tip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1f2937;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen text-gray-800 font-sans">
+    <div class="max-w-7xl mx-auto p-4 md:p-6">
+        <!-- 主容器 -->
+        <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+            <!-- 头部 -->
+            <header class="bg-gradient-to-r from-[#4b6cb7] to-[#182848] text-white p-6 md:p-8">
+                <h1 class="text-2xl md:text-3xl font-semibold mb-2">文本颜色代码解析与展示工具</h1>
+                <p class="opacity-90 text-sm md:text-base">输入包含颜色代码的文本，实时预览带颜色的效果。支持多种颜色格式</p>
+            </header>
+            
+            <!-- 主内容区 -->
+            <div class="flex flex-col lg:flex-row min-h-[600px]">
+                <!-- 左侧输入区 -->
+                <div class="w-full lg:w-1/2 p-6 border-b lg:border-b-0 lg:border-r border-gray-200 bg-gray-50">
+                    <div class="flex justify-between items-center mb-4 pb-3 border-b border-gray-200">
+                        <h2 class="text-xl font-semibold text-gray-700">输入文本</h2>
+                        <div id="charCounter" class="text-sm text-gray-500">
+                            字数: <span id="charCount" class="font-semibold text-[#4b6cb7]">0</span>/5000
+                        </div>
+                    </div>
+                    
+                    <textarea 
+                        id="textInput" 
+                        class="w-full h-[300px] md:h-[400px] p-4 border border-gray-300 rounded-lg text-base leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-[#4b6cb7] focus:border-transparent transition-all"
+                        placeholder="请输入包含颜色代码的文本，例如：
+欢迎使用本工具！
+<color=#05b8c3>●典藏·定制源魄自选包</color>
+<color=#e74c3c>✿限时优惠活动</color>
+<color=#2ecc71>★新用户专属福利</color>
+
+支持格式：
+&lg;color=#RRGGBB&gt;文本&lt;/color&gt;
+&lg;color=rgb(255,0,0)&gt;文本&lt;/color&gt;
+&lg;color=rgba(255,0,0,0.5)&gt;文本&lt;/color&gt;
+&lg;color=hsl(120,100%,50%)&gt;文本&lt;/color&gt;
+&lg;color=red&gt;文本&lt;/color&gt;"></textarea>
+                    
+                    <!-- 快速插入颜色标签 -->
+                    <div class="mt-4">
+                        <h3 class="text-sm font-semibold text-gray-600 mb-2">快速插入颜色标签：</h3>
+                        <div class="flex flex-wrap gap-2 mb-3">
+                            <input type="color" id="colorPicker" value="#4b6cb7" class="w-10 h-10 rounded cursor-pointer border-2 border-gray-300 hover:border-[#4b6cb7] transition-colors">
+                            <button id="insertColorBtn" class="px-4 py-2 bg-[#4b6cb7] text-white rounded-lg hover:bg-[#3a5696] transition-colors text-sm font-medium">
+                                插入颜色标签
+                            </button>
+                            <button id="clearTextBtn" class="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors text-sm font-medium">
+                                清空文本
+                            </button>
+                        </div>
+                        
+                        <!-- 常用颜色预设 -->
+                        <div class="flex flex-wrap gap-2">
+                            <span class="text-xs text-gray-500 mr-1 self-center">常用颜色:</span>
+                            <button class="preset-color w-6 h-6 rounded border border-gray-300 hover:scale-110 transition-transform" style="background: #e74c3c" data-color="#e74c3c"></button>
+                            <button class="preset-color w-6 h-6 rounded border border-gray-300 hover:scale-110 transition-transform" style="background: #e67e22" data-color="#e67e22"></button>
+                            <button class="preset-color w-6 h-6 rounded border border-gray-300 hover:scale-110 transition-transform" style="background: #f39c12" data-color="#f39c12"></button>
+                            <button class="preset-color w-6 h-6 rounded border border-gray-300 hover:scale-110 transition-transform" style="background: #2ecc71" data-color="#2ecc71"></button>
+                            <button class="preset-color w-6 h-6 rounded border border-gray-300 hover:scale-110 transition-transform" style="background: #3498db" data-color="#3498db"></button>
+                            <button class="preset-color w-6 h-6 rounded border border-gray-300 hover:scale-110 transition-transform" style="background: #9b59b6" data-color="#9b59b6"></button>
+                            <button class="preset-color w-6 h-6 rounded border border-gray-300 hover:scale-110 transition-transform" style="background: #1abc9c" data-color="#1abc9c"></button>
+                            <button class="preset-color w-6 h-6 rounded border border-gray-300 hover:scale-110 transition-transform" style="background: #34495e" data-color="#34495e"></button>
+                            <button class="preset-color w-6 h-6 rounded border border-gray-300 hover:scale-110 transition-transform" style="background: #ffffff" data-color="#ffffff"></button>
+                            <button class="preset-color w-6 h-6 rounded border border-gray-300 hover:scale-110 transition-transform" style="background: #000000" data-color="#000000"></button>
+                        </div>
+                    </div>
+                    
+                    <!-- 示例文本 -->
+                    <div class="mt-6">
+                        <h3 class="text-sm font-semibold text-gray-600 mb-2">示例文本（点击使用）：</h3>
+                        <div class="space-y-2">
+                            <div class="example-text p-3 bg-white border border-gray-200 rounded-lg text-sm cursor-pointer hover:bg-gray-50 hover:border-[#4b6cb7] transition-all" data-example="1">
+                                游戏道具示例：<span style="color:#ff9900">传说级装备</span>、<span style="color:#9b59b6">史诗级材料</span>、<span style="color:#3498db">稀有级消耗品</span>
+                            </div>
+                            <div class="example-text p-3 bg-white border border-gray-200 rounded-lg text-sm cursor-pointer hover:bg-gray-50 hover:border-[#4b6cb7] transition-all" data-example="2">
+                                系统公告：<span style="color:#e74c3c">紧急维护通知</span>，服务器将于<span style="color:#f39c12">今晚22:00-24:00</span>进行维护。
+                            </div>
+                            <div class="example-text p-3 bg-white border border-gray-200 rounded-lg text-sm cursor-pointer hover:bg-gray-50 hover:border-[#4b6cb7] transition-all" data-example="3">
+                                多彩文本：<span style="color:#e74c3c">红色</span>、<span style="color:#2ecc71">绿色</span>、<span style="color:#3498db">蓝色</span>、<span style="color:#9b59b6">紫色</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 右侧输出区 -->
+                <div class="w-full lg:w-1/2 p-6">
+                    <div class="flex justify-between items-center mb-4 pb-3 border-b border-gray-200">
+                        <h2 class="text-xl font-semibold text-gray-700">颜色预览</h2>
+                        <div class="flex gap-2">
+                            <button id="copyHtmlBtn" class="tooltip px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm transition-colors flex items-center gap-1" data-tip="复制HTML代码">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                                </svg>
+                                复制HTML
+                            </button>
+                            <button id="copyTextBtn" class="tooltip px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm transition-colors flex items-center gap-1" data-tip="复制纯文本">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                </svg>
+                                复制文本
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- 预览区域 -->
+                    <div id="outputArea" class="output-area min-h-[200px] md:min-h-[300px] p-4 bg-white border border-gray-200 rounded-lg overflow-y-auto mb-4 text-base leading-relaxed">
+                        <span class="text-gray-400 italic">输入文本后，此处将显示带颜色的预览效果...</span>
+                    </div>
+                    
+                    <!-- 错误提示 -->
+                    <div id="errorArea" class="hidden mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
+                        <div class="flex items-center gap-2">
+                            <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                            </svg>
+                            <span id="errorText"></span>
+                        </div>
+                    </div>
+                    
+                    <!-- 颜色列表 -->
+                    <div class="bg-gray-50 rounded-lg p-4">
+                        <h3 class="text-sm font-semibold text-gray-600 mb-3 flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"></path>
+                            </svg>
+                            已解析的颜色
+                        </h3>
+                        <div id="colorList" class="flex flex-wrap gap-2">
+                            <span class="text-gray-400 text-sm italic">尚未检测到颜色代码</span>
+                        </div>
+                    </div>
+                    
+                    <!-- 统计信息 -->
+                    <div class="mt-4 grid grid-cols-3 gap-3">
+                        <div class="bg-blue-50 rounded-lg p-3 text-center">
+                            <div id="colorCount" class="text-2xl font-semibold text-[#4b6cb7]">0</div>
+                            <div class="text-xs text-gray-500">颜色数量</div>
+                        </div>
+                        <div class="bg-green-50 rounded-lg p-3 text-center">
+                            <div id="tagCount" class="text-2xl font-semibold text-green-600">0</div>
+                            <div class="text-xs text-gray-500">标签数量</div>
+                        </div>
+                        <div class="bg-purple-50 rounded-lg p-3 text-center">
+                            <div id="charDisplayCount" class="text-2xl font-semibold text-purple-600">0</div>
+                            <div class="text-xs text-gray-500">字符数</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 使用说明 -->
+            <div class="p-6 bg-gray-50 border-t border-gray-200">
+                <h3 class="text-lg font-semibold text-gray-700 mb-3">使用说明</h3>
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div class="space-y-2 text-sm text-gray-600">
+                        <p><strong class="text-gray-700">十六进制格式：</strong><code class="px-2 py-1 bg-gray-200 rounded text-xs">&lt;color=#ff0000&gt;红色文字&lt;/color&gt;</code></p>
+                        <p><strong class="text-gray-700">RGB格式：</strong><code class="px-2 py-1 bg-gray-200 rounded text-xs">&lt;color=rgb(255,0,0)&gt;红色文字&lt;/color&gt;</code></p>
+                        <p><strong class="text-gray-700">RGBA格式：</strong><code class="px-2 py-1 bg-gray-200 rounded text-xs">&lt;color=rgba(255,0,0,0.5)&gt;半透明红色&lt;/color&gt;</code></p>
+                    </div>
+                    <div class="space-y-2 text-sm text-gray-600">
+                        <p><strong class="text-gray-700">HSL格式：</strong><code class="px-2 py-1 bg-gray-200 rounded text-xs">&lt;color=hsl(120,100%,50%)&gt;绿色文字&lt;/color&gt;</code></p>
+                        <p><strong class="text-gray-700">颜色名称：</strong><code class="px-2 py-1 bg-gray-200 rounded text-xs">&lt;color=red&gt;红色文字&lt;/color&gt;</code></p>
+                        <p><strong class="text-gray-700">嵌套标签：</strong>支持嵌套使用，如<code class="px-2 py-1 bg-gray-200 rounded text-xs">&lt;color=#ff0000&gt;外层&lt;color=#00ff00&gt;内层&lt;/color&gt;&lt;/color&gt;</code></p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 页脚 -->
+            <footer class="text-center p-4 border-t border-gray-200 bg-white">
+                <p class="text-sm text-gray-500">文本颜色代码解析工具 &copy; 2023 | 支持多种颜色格式</p>
+            </footer>
+        </div>
+    </div>
+
+    <script>
+        // 示例文本数据
+        const examples = {
+            '1': "游戏道具示例：<color=#ff9900>传说级装备</color>、<color=#9b59b6>史诗级材料</color>、<color=#3498db>稀有级消耗品</color>",
+            '2': "系统公告：<color=#e74c3c>紧急维护通知</color>，服务器将于<color=#f39c12>今晚22:00-24:00</color>进行维护。",
+            '3': "多彩文本：<color=#e74c3c>红色文字</color>、<color=#2ecc71>绿色文字</color>、<color=#3498db>蓝色文字</color>、<color=#9b59b6>紫色文字</color>"
+        };
+
+        // DOM 元素
+        const textInput = document.getElementById('textInput');
+        const outputArea = document.getElementById('outputArea');
+        const charCount = document.getElementById('charCount');
+        const charCounter = document.getElementById('charCounter');
+        const colorList = document.getElementById('colorList');
+        const colorPicker = document.getElementById('colorPicker');
+        const errorArea = document.getElementById('errorArea');
+        const errorText = document.getElementById('errorText');
+        const colorCountEl = document.getElementById('colorCount');
+        const tagCountEl = document.getElementById('tagCount');
+        const charDisplayCountEl = document.getElementById('charDisplayCount');
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            bindEventListeners();
+        });
+
+        // 绑定事件监听器
+        function bindEventListeners() {
+            // 文本输入监听
+            textInput.addEventListener('input', processText);
+
+            // 示例文本点击
+            document.querySelectorAll('.example-text').forEach(el => {
+                el.addEventListener('click', function() {
+                    const exampleId = this.dataset.example;
+                    textInput.value = examples[exampleId];
+                    processText();
+                    textInput.focus();
+                });
+            });
+
+            // 预设颜色点击
+            document.querySelectorAll('.preset-color').forEach(el => {
+                el.addEventListener('click', function() {
+                    const color = this.dataset.color;
+                    colorPicker.value = color;
+                    insertColorTag(color);
+                });
+            });
+
+            // 插入颜色标签按钮
+            document.getElementById('insertColorBtn').addEventListener('click', function() {
+                const color = colorPicker.value;
+                insertColorTag(color);
+            });
+
+            // 清空文本按钮
+            document.getElementById('clearTextBtn').addEventListener('click', function() {
+                textInput.value = '';
+                processText();
+                textInput.focus();
+            });
+
+            // 复制HTML按钮
+            document.getElementById('copyHtmlBtn').addEventListener('click', function() {
+                const html = outputArea.innerHTML;
+                copyToClipboard(html, 'HTML代码');
+            });
+
+            // 复制文本按钮
+            document.getElementById('copyTextBtn').addEventListener('click', function() {
+                copyToClipboard(textInput.value, '文本内容');
+            });
+        }
+
+        // 处理文本
+        function processText() {
+            const text = textInput.value;
+            const charLength = text.length;
+
+            // 更新字符计数
+            charCount.textContent = charLength;
+            charDisplayCountEl.textContent = charLength;
+
+            // 检查是否超过限制
+            if (charLength > 5000) {
+                charCounter.classList.add('text-red-500');
+                charCounter.classList.remove('text-gray-500');
+                // 截断文本
+                textInput.value = text.substring(0, 5000);
+            } else {
+                charCounter.classList.remove('text-red-500');
+                charCounter.classList.add('text-gray-500');
+            }
+
+            // 解析颜色标签
+            const result = parseColorTags(text);
+            outputArea.innerHTML = result.html || '<span class="text-gray-400 italic">等待输入...</span>';
+            
+            // 显示颜色列表
+            displayColorList(result.colors);
+            
+            // 更新统计
+            colorCountEl.textContent = result.colors.length;
+            tagCountEl.textContent = result.tagCount;
+            
+            // 显示错误
+            if (result.errors.length > 0) {
+                errorArea.classList.remove('hidden');
+                errorText.textContent = result.errors.join('；');
+            } else {
+                errorArea.classList.add('hidden');
+            }
+        }
+
+        // 解析颜色标签
+        function parseColorTags(text) {
+            // 支持多种颜色格式的正则表达式
+            const colorTagRegex = /<color=(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}|rgb\([^)]+\)|rgba\([^)]+\)|hsl\([^)]+\)|[a-zA-Z]+)>(.*?)<\/color>/g;
+            
+            let lastIndex = 0;
+            let html = '';
+            const colors = new Set();
+            let tagCount = 0;
+            const errors = [];
+            
+            let match;
+            while ((match = colorTagRegex.exec(text)) !== null) {
+                tagCount++;
+                
+                // 添加标签前的文本
+                const beforeText = text.substring(lastIndex, match.index);
+                if (beforeText) {
+                    html += escapeHtml(beforeText);
+                }
+                
+                let colorValue = match[1];
+                const colorText = match[2];
+                
+                // 验证颜色值
+                const validatedColor = validateColor(colorValue);
+                if (!validatedColor) {
+                    errors.push(`无效的颜色值: ${colorValue}`);
+                    colors.add('#ff0000'); // 使用红色标记无效颜色
+                    html += `<span class="color-tag" style="color: #ff0000; text-decoration: underline; text-decoration-style: dotted;">${escapeHtml(colorText)}</span>`;
+                } else {
+                    colors.add(validatedColor);
+                    html += `<span class="color-tag" style="color: ${validatedColor};">${escapeHtml(colorText)}</span>`;
+                }
+                
+                lastIndex = match.index + match[0].length;
+            }
+            
+            // 添加最后一个标签后的文本
+            const afterText = text.substring(lastIndex);
+            if (afterText) {
+                html += escapeHtml(afterText);
+            }
+            
+            // 如果没有匹配到任何颜色标签
+            if (lastIndex === 0) {
+                html = escapeHtml(text);
+            }
+            
+            return {
+                html: html,
+                colors: Array.from(colors),
+                tagCount: tagCount,
+                errors: errors
+            };
+        }
+
+        // 验证颜色值
+        function validateColor(color) {
+            // 创建临时元素来验证颜色
+            const temp = document.createElement('div');
+            temp.style.color = color;
+            temp.style.display = 'none';
+            document.body.appendChild(temp);
+            
+            const isValid = temp.style.color !== '';
+            const computedColor = isValid ? temp.style.color : null;
+            
+            document.body.removeChild(temp);
+            
+            return isValid ? computedColor : null;
+        }
+
+        // HTML转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 显示颜色列表
+        function displayColorList(colors) {
+            colorList.innerHTML = '';
+            
+            if (colors.length === 0) {
+                colorList.innerHTML = '<span class="text-gray-400 text-sm italic">尚未检测到颜色代码</span>';
+                return;
+            }
+            
+            colors.forEach(color => {
+                const colorItem = document.createElement('div');
+                colorItem.className = 'flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-lg hover:shadow-md transition-shadow cursor-pointer fade-in';
+                colorItem.title = `点击复制: ${color}`;
+                colorItem.innerHTML = `
+                    <div class="w-5 h-5 rounded-full border border-gray-300 flex-shrink-0" style="background-color: ${color};"></div>
+                    <span class="text-xs font-mono text-gray-700">${color}</span>
+                `;
+                
+                // 点击复制颜色值
+                colorItem.addEventListener('click', function() {
+                    copyToClipboard(color, '颜色值');
+                });
+                
+                colorList.appendChild(colorItem);
+            });
+        }
+
+        // 插入颜色标签
+        function insertColorTag(color) {
+            const textarea = textInput;
+            const start = textarea.selectionStart;
+            const end = textarea.selectionEnd;
+            const selectedText = textarea.value.substring(start, end) || '带颜色的文字';
+            
+            const beforeText = textarea.value.substring(0, start);
+            const afterText = textarea.value.substring(end);
+            
+            const tag = `<color=${color}>${selectedText}</color>`;
+            textarea.value = beforeText + tag + afterText;
+            
+            // 设置光标位置
+            const newCursorPos = start + tag.length;
+            textarea.setSelectionRange(newCursorPos, newCursorPos);
+            
+            textarea.focus();
+            processText();
+        }
+
+        // 复制到剪贴板
+        function copyToClipboard(text, label) {
+            if (!text) {
+                showToast('没有内容可复制', 'warning');
+                return;
+            }
+            
+            navigator.clipboard.writeText(text).then(() => {
+                showToast(`${label}已复制到剪贴板`, 'success');
+            }).catch(() => {
+                // 降级方案
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showToast(`${label}已复制到剪贴板`, 'success');
+            });
+        }
+
+        // 显示提示
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            const bgColor = type === 'success' ? 'bg-green-500' : type === 'warning' ? 'bg-yellow-500' : 'bg-blue-500';
+            
+            toast.className = `fixed top-4 right-4 ${bgColor} text-white px-4 py-2 rounded-lg shadow-lg z-50 fade-in`;
+            toast.textContent = message;
+            
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease-out';
+                setTimeout(() => toast.remove(), 300);
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
